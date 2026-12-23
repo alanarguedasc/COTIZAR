@@ -93,8 +93,9 @@
                     <div style="font-size:.85rem; margin-top:4px;">📱 WhatsApp: <strong>69413293</strong></div>
                 </div>
                 <div style="text-align:right;">
-                    <div style="background:#fff; color:#c0392b; padding:6px 14px; border-radius:6px; font-weight:900; font-size:1.05rem;">
-                        N° <span id="numeroCotizacion">002321</span>
+                    <div style="background:#fff; padding:6px 12px; border-radius:6px; display:flex; align-items:center; gap:6px;">
+                        <span style="color:#c0392b; font-weight:900; font-size:1.05rem;">N°</span>
+                        <input type="text" id="numeroCotizacion" value="002321" style="width:110px; padding:4px 8px; border:2px solid #e67e22; border-radius:6px; font-weight:900; font-size:1rem; color:#c0392b; text-align:center; background:#fff; outline:none;">
                     </div>
                 </div>
             </div>
@@ -246,7 +247,7 @@ window.FIREBASE_LISTO = true;
         document.getElementById('vistaFormulario').classList.remove('hidden');
         cotizacionEditando = null;
         const siguiente = String((window.ULTIMO_NUMERO || 2320) + 1).padStart(6,'0');
-        document.getElementById('numeroCotizacion').textContent = siguiente;
+        document.getElementById('numeroCotizacion').value = siguiente;
         document.getElementById('fechaCotizacion').valueAsDate = new Date();
         document.getElementById('clienteCotizacion').value = '';
         filasActuales = FILAS_FIJAS.map((nombre, idx) => ({
@@ -314,7 +315,10 @@ window.FIREBASE_LISTO = true;
 
     async function guardarCotizacion() {
         const cliente = document.getElementById('clienteCotizacion').value.trim();
+        const numero = document.getElementById('numeroCotizacion').value.trim();
         if (!cliente) { mostrarToast('Ingrese el nombre del cliente','error'); return; }
+        if (!numero) { mostrarToast('Ingrese el número de cotización','error'); return; }
+
         const filasConDatos = filasActuales.filter(f => f.activo || f.detalle || parseFloat(f.nro)>0 || parseFloat(f.unitBs)>0 || parseFloat(f.totUsd)>0 || parseFloat(f.totBs)>0);
         let totalUsd = 0, totalBs = 0;
         filasConDatos.forEach(f => {
@@ -326,7 +330,7 @@ window.FIREBASE_LISTO = true;
         });
         const cotizacion = {
             id: cotizacionEditando ? cotizacionEditando.id : Date.now(),
-            numero: document.getElementById('numeroCotizacion').textContent,
+            numero: numero,
             fecha: document.getElementById('fechaCotizacion').value,
             cliente, filas: filasConDatos, totalUsd, totalBs
         };
@@ -440,7 +444,7 @@ window.FIREBASE_LISTO = true;
         document.getElementById('vistaLista').classList.add('hidden');
         document.getElementById('vistaFormulario').classList.remove('hidden');
         cotizacionEditando = c;
-        document.getElementById('numeroCotizacion').textContent = c.numero;
+        document.getElementById('numeroCotizacion').value = c.numero;
         document.getElementById('fechaCotizacion').value = c.fecha;
         document.getElementById('clienteCotizacion').value = c.cliente;
         const filasGuardadas = JSON.parse(JSON.stringify(c.filas));
@@ -465,131 +469,4 @@ window.FIREBASE_LISTO = true;
     }
 
     function imprimirCotizacionActual() {
-        const filasActivas = filasActuales.filter(f => f.activo || f.detalle || parseFloat(f.nro)>0 || parseFloat(f.unitBs)>0 || parseFloat(f.totUsd)>0 || parseFloat(f.totBs)>0);
-        let totalUsd = 0, totalBs = 0;
-        filasActivas.forEach(f => {
-            const nro = parseFloat(f.nro)||0;
-            let tU = parseFloat(f.totUsd); let tB = parseFloat(f.totBs);
-            if (isNaN(tU) || f.totUsd === '') tU = 0;
-            if (isNaN(tB) || f.totBs === '') tB = nro * (parseFloat(f.unitBs)||0);
-            totalUsd += tU; totalBs += tB;
-        });
-        generarVentanaImpresion({
-            numero: document.getElementById('numeroCotizacion').textContent,
-            fecha: document.getElementById('fechaCotizacion').value,
-            cliente: document.getElementById('clienteCotizacion').value,
-            filas: filasActivas, totalUsd, totalBs
-        });
-    }
-
-    function imprimirGuardada(id) {
-        const c = (window.DB_CACHE || []).find(x => x.id === id);
-        if (!c) return;
-        generarVentanaImpresion({
-            numero: c.numero, fecha: c.fecha, cliente: c.cliente,
-            filas: c.filas, totalUsd: c.totalUsd, totalBs: c.totalBs
-        });
-    }
-
-    function generarVentanaImpresion(data) {
-        const w = window.open('', '_blank');
-        let rowsHtml = '';
-        data.filas.forEach(f => {
-            const nro = parseFloat(f.nro)||0;
-            const uBs = parseFloat(f.unitBs)||0;
-            let tUsd = parseFloat(f.totUsd); let tBs = parseFloat(f.totBs);
-            if (isNaN(tUsd) || f.totUsd === '') tUsd = 0;
-            if (isNaN(tBs) || f.totBs === '') tBs = nro * uBs;
-            rowsHtml += `<tr>
-                <td class="c-nro">${f.nro||''}</td>
-                <td class="c-prod">${f.nombre}</td>
-                <td class="c-det">${f.detalle||''}</td>
-                <td class="c-sn">${f.sn||''}</td>
-                <td class="c-price">${uBs.toFixed(2)}</td>
-                <td class="c-price tot">${tUsd.toFixed(2)}</td>
-                <td class="c-price tot">${tBs.toFixed(2)}</td>
-                <td class="c-warr">${f.garantia||''}</td>
-            </tr>`;
-        });
-        const faltantes = Math.max(0, 14 - data.filas.length);
-        for (let i=0; i<faltantes; i++) {
-            rowsHtml += `<tr><td class="c-nro">&nbsp;</td><td class="c-prod">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
-        }
-        const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cotización ${data.numero} - UNICOMP</title>
-        <style>
-            @page { size:A4; margin:10mm; }
-            * { box-sizing:border-box; }
-            body { font-family:Arial,sans-serif; padding:10px 15px; color:#111; font-size:11px; }
-            .header { background:linear-gradient(135deg,#3a2a1a,#1a1a1a); color:#fff; padding:10px 15px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
-            .logo { font-size:24px; font-weight:900; letter-spacing:1px; color:#f1c40f; }
-            .logo span { color:#e67e22; }
-            .slogan { font-size:10px; opacity:.95; }
-            .wa { font-size:11px; margin-top:3px; }
-            .num-box { background:#fff; color:#c0392b; font-weight:900; padding:5px 12px; border-radius:4px; font-size:14px; }
-            .client-row { display:flex; border:1px solid #333; margin-bottom:5px; }
-            .client-row .cell { padding:5px 8px; border-right:1px solid #333; font-size:12px; }
-            .client-row .cell:last-child { border-right:none; }
-            table { width:100%; border-collapse:collapse; }
-            th { background:#444; color:#fff; padding:6px 3px; border:1px solid #222; font-size:9px; text-align:center; }
-            td { border:1px solid #666; padding:4px 3px; height:19px; font-size:10px; }
-            .c-nro { width:32px; text-align:center; font-weight:700; }
-            .c-prod { font-weight:700; background:#f0f0f0; width:115px; font-size:9px; text-align:center; }
-            .c-det { width:auto; }
-            .c-sn { width:75px; text-align:center; }
-            .c-price { width:70px; text-align:right; }
-            .c-price.tot { font-weight:700; background:#f4fdf9; }
-            .c-warr { width:58px; text-align:center; }
-            .totales { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
-            .tot-box { border:2px solid #222; display:flex; font-weight:700; font-size:12px; }
-            .tot-box .lbl { background:#444; color:#fff; padding:6px 10px; }
-            .tot-box .val { padding:6px 14px; min-width:110px; text-align:right; background:#fff; }
-            .footer { margin-top:14px; background:#222; color:#fff; padding:8px 12px; border-radius:4px; display:flex; justify-content:space-between; align-items:center; font-size:10px; }
-        </style></head><body>
-            <div class="header"><div><div class="logo">UNI<span>COMP</span></div><div class="slogan">ARMA TU ESTACIÓN DE BATALLA</div><div class="wa">📱 WhatsApp: 69413293</div></div><div class="num-box">N° ${data.numero}</div></div>
-            <div class="client-row"><div class="cell" style="flex:1;"><strong>Sr. (es):</strong> ${data.cliente}</div><div class="cell" style="width:140px;">Fecha: ${formatearFecha(data.fecha)}</div></div>
-            <table><thead><tr><th style="width:32px;">NRO</th><th style="width:115px;">PRODUCTO</th><th>DETALLE</th><th style="width:75px;">S/N</th><th style="width:70px;">P. UNIT.<br>Bs.</th><th style="width:70px;">P. TOTAL<br>$us</th><th style="width:70px;">P. TOTAL<br>Bs.</th><th style="width:58px;">GARANTÍA<br>EN DÍAS</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-            <div class="totales"><div class="tot-box"><div class="lbl">TOTAL $us.-</div><div class="val">${data.totalUsd.toFixed(2)}</div></div><div class="tot-box"><div class="lbl">TOTAL Bs.-</div><div class="val">${data.totalBs.toFixed(2)}</div></div></div>
-            <div class="footer"><div>📍 Av. Calatayud N° 640, Galería Santa Clara, Local N° 2</div><div><strong>REDRAGON · TUF GAMING</strong></div></div>
-        </body></html>`;
-        w.document.write(html);
-        w.document.close();
-        setTimeout(() => w.print(), 600);
-    }
-
-    function exportarDatos() {
-        const db = window.DB_CACHE || [];
-        if (db.length === 0) { mostrarToast('No hay datos para exportar','error'); return; }
-        const blob = new Blob([JSON.stringify(db, null, 2)], { type:'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `cotizaciones_unicomp_${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        mostrarToast('Datos exportados');
-    }
-
-    function importarDatos() {
-        const file = document.getElementById('archivoImportar').files[0];
-        if (!file) { mostrarToast('Selecciona un archivo','error'); return; }
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            try {
-                const data = JSON.parse(e.target.result);
-                if (!Array.isArray(data)) throw new Error('Formato inválido');
-                await window.importarLoteNube(data);
-                cerrarModal('modalImportar');
-                mostrarToast(`${data.length} cotizaciones importadas`);
-            } catch {
-                mostrarToast('Archivo inválido','error');
-            }
-        };
-        reader.readAsText(file);
-    }
-
-    document.querySelectorAll('.modal').forEach(m => {
-        m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
-    });
-</script>
-</body>
-</html>
+        const filasActivas = filasActuales.filter(f => f.activo || f.detalle || parseFloat(f.nro)>0 || parseFloat(f.unitBs)>0 || parseFloat(f.totUsd)>0 || parseFloat
